@@ -20,11 +20,25 @@
 
 ### 安裝
 
-```bash
-# 安裝依賴
-uv sync
+#### 方式一：從 GitHub 遠端安裝（推薦，不需 clone）
 
-# 安裝為全域指令（可編輯模式）
+```bash
+# 全域安裝 op-wiki 指令
+uv tool install git+https://github.com/yaochangyu/openproject-wiki
+
+# 首次使用 auth login 前，安裝 Playwright Chromium 瀏覽器（若尚未安裝）
+uvx playwright install chromium
+```
+
+> 若只想免安裝臨時執行，也可直接用：`uvx --from git+https://github.com/yaochangyu/openproject-wiki op-wiki --help`
+
+#### 方式二：本機開發安裝
+
+```bash
+git clone https://github.com/yaochangyu/openproject-wiki.git
+cd openproject-wiki
+uv sync
+uv run playwright install chromium
 uv tool install --editable .
 ```
 
@@ -107,11 +121,25 @@ Because OpenProject's official REST API v3 `wiki_pages` endpoint is currently a 
 
 ### Installation
 
-```bash
-# Install dependencies
-uv sync
+#### Option 1: Install directly from GitHub (Recommended, no clone required)
 
-# Install globally in editable mode
+```bash
+# Install op-wiki globally
+uv tool install git+https://github.com/yaochangyu/openproject-wiki
+
+# Before first auth login, install Playwright Chromium (if not already installed)
+uvx playwright install chromium
+```
+
+> Or run without installing: `uvx --from git+https://github.com/yaochangyu/openproject-wiki op-wiki --help`
+
+#### Option 2: Local development install
+
+```bash
+git clone https://github.com/yaochangyu/openproject-wiki.git
+cd openproject-wiki
+uv sync
+uv run playwright install chromium
 uv tool install --editable .
 ```
 
