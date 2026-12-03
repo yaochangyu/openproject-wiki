@@ -44,6 +44,29 @@ uv tool install --editable .
 
 安裝後即可直接使用 `op-wiki`（或透過 `uv run op-wiki` 執行）。
 
+### 更新與移除
+
+#### 更新
+
+```bash
+# 更新已安裝的 op-wiki 至最新版本
+uv tool upgrade op-wiki
+
+# 或強制從遠端重新安裝
+uv tool install --reinstall git+https://github.com/yaochangyu/openproject-wiki
+```
+
+#### 移除
+
+```bash
+# 移除全域指令
+uv tool uninstall op-wiki
+```
+
+若要一併清除本機設定與加密憑證，請手動刪除設定目錄：
+- **Linux / macOS**：`rm -rf ~/.config/op-wiki`
+- **Windows (PowerShell)**：`Remove-Item -Recurse -Force "$env:USERPROFILE\.config\op-wiki"`
+
 ### 快速開始
 
 ```bash
@@ -142,6 +165,29 @@ uv sync
 uv run playwright install chromium
 uv tool install --editable .
 ```
+
+### Update & Uninstall
+
+#### Update
+
+```bash
+# Upgrade installed op-wiki to the latest version
+uv tool upgrade op-wiki
+
+# Or force reinstall from GitHub
+uv tool install --reinstall git+https://github.com/yaochangyu/openproject-wiki
+```
+
+#### Uninstall
+
+```bash
+# Uninstall the global CLI tool
+uv tool uninstall op-wiki
+```
+
+To also remove local configuration and encrypted credentials, delete the config directory:
+- **Linux / macOS**: `rm -rf ~/.config/op-wiki`
+- **Windows (PowerShell)**: `Remove-Item -Recurse -Force "$env:USERPROFILE\.config\op-wiki"`
 
 ### Quick Start
 
