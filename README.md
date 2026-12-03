@@ -74,6 +74,16 @@ function op-wiki {
 }
 ```
 
+### Linux / WSL (OS Keyring / `gnome-keyring`)
+
+On WSL or minimal Linux distributions (such as Ubuntu/Debian), if no Secret Service daemon is installed, `op-wiki auth login` will fail with `No recommended backend was available`. Install `gnome-keyring` to enable the `SecretService` backend:
+
+```bash
+sudo apt-get update && sudo apt-get install -y gnome-keyring
+```
+
+On first use, your desktop environment (including WSLg) may prompt you to create or unlock the default keyring. In headless environments without a desktop session, use `--passphrase` instead (`op-wiki auth login --url <URL> --passphrase`).
+
 ## Update & Uninstall
 
 ### Update
@@ -147,8 +157,9 @@ All commands accept `--profile <name>` and `-p / --project <slug>` overrides, an
 > **Note**: Because credential decryption enforces an interactive TTY, prefer `-f <file>` or `-c <text>` over `--stdin` when running `create` or `update`.
 
 ## Storage Locations
-- Profile metadata: `~/.config/op-wiki/config.json` (`0600`)
-- Encrypted cookies: `~/.config/op-wiki/credentials/<profile>.enc` (`0600`, AES-256-GCM)
+- Profile metadata: `~/.config/op-wiki/config.json` (`0600`, non-sensitive metadata: profile name, base URL, default project, credential storage mode, and active profile)
+- Encrypted cookies: `~/.config/op-wiki/credentials/<profile>.enc` (`0600`, AES-256-GCM encrypted session cookies; the encryption key is stored in the OS Keyring by default, or derived from an interactive `--passphrase`)
+- Supports overriding the base config directory via `XDG_CONFIG_HOME` (defaults to `~/.config`)
 
 ## Development & Testing
 

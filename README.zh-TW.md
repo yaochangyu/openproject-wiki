@@ -76,6 +76,16 @@ function op-wiki {
 }
 ```
 
+### Linux / WSL（系統鑰匙圈 / `gnome-keyring`）
+
+在 WSL 或精簡版 Linux（如 Ubuntu/Debian）環境中，若系統尚未安裝 Secret Service 守護程式，執行 `op-wiki auth login` 時會出現 `No recommended backend was available` 錯誤。請安裝 `gnome-keyring` 以啟用 `SecretService` 鑰匙圈後端：
+
+```bash
+sudo apt-get update && sudo apt-get install -y gnome-keyring
+```
+
+首次使用系統鑰匙圈時，桌面環境（含 WSLg）可能會跳出建立或解鎖預設鑰匙圈的視窗，依提示完成即可。若是在無桌面環境的純終端機使用，請改加 `--passphrase`（`op-wiki auth login --url <URL> --passphrase`）。
+
 ## 更新與移除
 
 ### 更新
@@ -149,8 +159,9 @@ op-wiki update wiki -f ./wiki.md -m "更新 Sprint 規劃"
 > **提示**：因為解鎖憑證強制要求互動式終端機（TTY），進行 `create` / `update` 時請優先使用 `-f <file>` 或 `-c <text>`，避免使用管線 `--stdin` 佔用終端輸入。
 
 ## 設定與憑證路徑
-- 設定檔：`~/.config/op-wiki/config.json`（權限 `0600`，僅含 Profile 名稱、Base URL 與預設專案）
-- 加密憑證：`~/.config/op-wiki/credentials/<profile>.enc`（權限 `0600`，AES-256-GCM 密文）
+- 設定檔：`~/.config/op-wiki/config.json`（權限 `0600`，非機密 Profile 中繼資料：名稱、Base URL、預設專案、金鑰模式與目前啟用 Profile）
+- 加密憑證：`~/.config/op-wiki/credentials/<profile>.enc`（權限 `0600`，AES-256-GCM 加密的 Session Cookie 密文；加密金鑰預設存於系統鑰匙圈，或於 `--passphrase` 模式下由互動式密碼衍生）
+- 支援透過環境變數 `XDG_CONFIG_HOME` 覆寫設定根目錄（預設為 `~/.config`）
 
 ## 開發與測試
 
