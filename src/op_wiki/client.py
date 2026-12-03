@@ -89,10 +89,57 @@ class OpenProjectWikiClient:
             "email": data.get("email"),
         }
 
+    def list_projects(self) -> list[dict[str, str]]:
+        """List accessible projects via OpenProject API v3."""
+        projects: list[dict[str, str]] = []
+        offset = 1
+        page_size = 100
+        while True:
+            resp = self._request(
+                "GET",
+                "/api/v3/projects",
+                params={"offset": offset, "pageSize": page_size},
+            )
+            payload = resp.json()
+            elements = payload.get("_embedded", {}).get("elements", [])
+            for item in elements:
+                identifier = item.get("identifier")
+                if identifier:
+                    projects.append(
+                        {
+                            "identifier": str(identifier),
+                            "name": str(item.get("name") or identifier),
+                        }
+                    )
+            total = int(payload.get("total", len(projects)))
+            if not elements or len(projects) >= total or len(elements) < page_size:
+                break
+            offset += 1
+        return projects
+
     def list_pages(self, project: str) -> list[dict[str, Any]]:
         """List wiki pages in a project via the TOC page."""
         resp = self._request("GET", f"/projects/{quote(project)}/wiki/wiki/toc")
         return parse_toc(resp.text)
+
+    def list_all_pages(self) -> list[dict[str, Any]]:
+        """List wiki pages across all accessible projects."""
+        all_pages: list[dict[str, Any]] = []
+        for proj in self.list_projects():
+            identifier = proj["identifier"]
+            try:
+                pages = self.list_pages(identifier)
+            except NotFoundError:
+                continue
+            for page in pages:
+                all_pages.append(
+                    {
+                        "project": identifier,
+                        "project_name": proj["name"],
+                        **page,
+                    }
+                )
+        return all_pages
 
     def get_page(self, project: str, slug: str, version: int | None = None) -> dict[str, Any]:
         """Fetch raw Markdown content for a wiki page."""

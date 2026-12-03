@@ -77,17 +77,22 @@ def _load_profile_cookies(profile_name: str, cfg: ProfileConfig) -> list[dict[st
     return load_cookies(profile_name, passphrase)
 
 
-def _open_client(profile: str | None, project: str | None) -> tuple[OpenProjectWikiClient, str]:
+def _open_client_for_profile(profile: str | None) -> tuple[OpenProjectWikiClient, str | None]:
     try:
         profile_name, cfg = resolve_profile(profile)
-        target_project = project or cfg.default_project
-        if not target_project:
-            _fail("未指定專案代碼，請加上 `-p <project>` 或在 `auth login` 時設定 `--project`。")
         cookies = _load_profile_cookies(profile_name, cfg)
-        return OpenProjectWikiClient(cfg.base_url, cookies), target_project
+        return OpenProjectWikiClient(cfg.base_url, cookies), cfg.default_project
     except (ConfigError, CryptoError) as exc:
         _fail(str(exc))
     raise AssertionError("unreachable")
+
+
+def _open_client(profile: str | None, project: str | None) -> tuple[OpenProjectWikiClient, str]:
+    client, default_project = _open_client_for_profile(profile)
+    target_project = project or default_project
+    if not target_project:
+        _fail("未指定專案代碼，請加上 `-p <project>` 或在 `auth login` 時設定 `--project`。")
+    return client, target_project
 
 
 def _read_content_input(file: Path | None, content: str | None, use_stdin: bool) -> str:
@@ -244,13 +249,15 @@ def auth_logout(
 def list_wiki(
     profile: str | None = typer.Option(None, "--profile", help="Profile 名稱"),
     project: str | None = typer.Option(None, "-p", "--project", help="專案代碼"),
+    all_projects: bool = typer.Option(False, "-a", "--all", help="列出全站所有專案的 Wiki"),
     json_output: bool = typer.Option(False, "--json", help="輸出 JSON 格式"),
 ) -> None:
-    """列出專案 Wiki 目錄樹。"""
-    client, target_project = _open_client(profile, project)
+    """列出專案 Wiki 目錄樹（未指定專案或加上 --all 時列出全站所有專案）。"""
+    client, default_project = _open_client_for_profile(profile)
+    target_project = None if all_projects else (project or default_project)
     try:
         with client:
-            pages = client.list_pages(target_project)
+            pages = client.list_all_pages() if not target_project else client.list_pages(target_project)
     except ClientError as exc:
         _fail(str(exc))
     if json_output:
@@ -258,6 +265,17 @@ def list_wiki(
         return
     if not pages:
         console.print("找不到任何 Wiki 頁面。")
+        return
+    if not target_project:
+        current_project: str | None = None
+        for page in pages:
+            proj_slug = str(page.get("project", ""))
+            if proj_slug != current_project:
+                current_project = proj_slug
+                proj_name = page.get("project_name") or proj_slug
+                console.print(f"[bold cyan]{proj_name}[/bold cyan] ([dim]{proj_slug}[/dim])")
+            indent = "  " * (int(page.get("depth", 0)) + 1)
+            console.print(f"{indent}- [bold]{page['title']}[/bold] ([dim]{page['slug']}[/dim])")
         return
     for page in pages:
         indent = "  " * int(page.get("depth", 0))
