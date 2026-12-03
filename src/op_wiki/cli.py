@@ -14,13 +14,18 @@ from rich.table import Table
 from op_wiki.auth import AuthError, login_with_browser
 from op_wiki.client import ClientError, OpenProjectWikiClient
 from op_wiki.config import (
+    STORAGE_KEYRING,
+    STORAGE_PASSPHRASE,
     ConfigError,
+    ProfileConfig,
     delete_profile,
+    get_keyring_passphrase,
     has_credentials,
     load_config,
     load_cookies,
     resolve_profile,
     save_cookies,
+    save_cookies_keyring,
     set_active_profile,
     upsert_profile,
 )
@@ -60,14 +65,25 @@ def _emit_json(data: Any) -> None:
     typer.echo(json.dumps(data, indent=2, ensure_ascii=False))
 
 
+def _load_profile_cookies(profile_name: str, cfg: ProfileConfig) -> list[dict[str, Any]]:
+    if cfg.credential_storage == STORAGE_KEYRING:
+        secret = get_keyring_passphrase(profile_name)
+        if not secret:
+            raise ConfigError(
+                f"無法從系統鑰匙圈讀取 Profile '{profile_name}' 的金鑰，請重新執行 `op-wiki auth login --profile {profile_name}`。"
+            )
+        return load_cookies(profile_name, secret)
+    passphrase = prompt_passphrase(f"請輸入 Profile [{profile_name}] 的憑證密碼: ")
+    return load_cookies(profile_name, passphrase)
+
+
 def _open_client(profile: str | None, project: str | None) -> tuple[OpenProjectWikiClient, str]:
     try:
         profile_name, cfg = resolve_profile(profile)
         target_project = project or cfg.default_project
         if not target_project:
             _fail("未指定專案代碼，請加上 `-p <project>` 或在 `auth login` 時設定 `--project`。")
-        passphrase = prompt_passphrase(f"請輸入 Profile [{profile_name}] 的憑證密碼: ")
-        cookies = load_cookies(profile_name, passphrase)
+        cookies = _load_profile_cookies(profile_name, cfg)
         return OpenProjectWikiClient(cfg.base_url, cookies), target_project
     except (ConfigError, CryptoError) as exc:
         _fail(str(exc))
@@ -96,16 +112,38 @@ def auth_login(
     profile: str = typer.Option("default", "--profile", help="Profile 名稱"),
     project: str | None = typer.Option(None, "-p", "--project", help="預設專案代碼 (slug)"),
     timeout: int = typer.Option(300, "--timeout", help="等待瀏覽器登入逾時秒數"),
+    use_passphrase: bool = typer.Option(
+        False, "--passphrase", help="改用互動式密碼加密（不使用系統鑰匙圈）"
+    ),
 ) -> None:
-    """開啟瀏覽器完成登入，並將 Session Cookie 加密儲存。"""
+    """開啟瀏覽器完成登入，並將 Session Cookie 加密儲存（預設使用系統鑰匙圈）。"""
     try:
         console.print(f"正在開啟瀏覽器前往 {url}，請完成登入...")
         cookies = login_with_browser(url, timeout_seconds=timeout)
-        console.print("[green]瀏覽器登入成功！[/green]請設定一組密碼以加密儲存憑證：")
-        passphrase = prompt_passphrase("請設定憑證密碼: ", confirm=True)
-        upsert_profile(profile=profile, base_url=url, default_project=project, set_active=True)
-        cred_path = save_cookies(profile, cookies, passphrase)
-        console.print(f"[green]已儲存加密憑證至 {cred_path}[/green]（啟用 Profile: {profile}）")
+        if use_passphrase:
+            console.print("[green]瀏覽器登入成功！[/green]請設定一組密碼以加密儲存憑證：")
+            passphrase = prompt_passphrase("請設定憑證密碼: ", confirm=True)
+            cred_path = save_cookies(profile, cookies, passphrase)
+            upsert_profile(
+                profile=profile,
+                base_url=url,
+                default_project=project,
+                set_active=True,
+                credential_storage=STORAGE_PASSPHRASE,
+            )
+            console.print(f"[green]已儲存加密憑證至 {cred_path}[/green]（啟用 Profile: {profile}）")
+        else:
+            cred_path = save_cookies_keyring(profile, cookies)
+            upsert_profile(
+                profile=profile,
+                base_url=url,
+                default_project=project,
+                set_active=True,
+                credential_storage=STORAGE_KEYRING,
+            )
+            console.print(
+                f"[green]瀏覽器登入成功！[/green]已儲存加密憑證至 {cred_path}（金鑰已存入系統鑰匙圈，啟用 Profile: {profile}）"
+            )
     except (AuthError, ConfigError, CryptoError) as exc:
         _fail(str(exc))
 
@@ -132,7 +170,12 @@ def auth_list(
     table.add_column("憑證狀態")
     for name, info in profiles.items():
         mark = "✔" if name == active else ""
-        cred = "已加密儲存" if has_credentials(name) else "未登入"
+        if not has_credentials(name):
+            cred = "未登入"
+        elif info.get("credential_storage") == STORAGE_KEYRING:
+            cred = "已儲存（系統鑰匙圈）"
+        else:
+            cred = "已加密（密碼保護）"
         table.add_row(mark, name, info.get("base_url", ""), info.get("default_project") or "-", cred)
     console.print(table)
 
@@ -150,7 +193,7 @@ def auth_use(profile: str = typer.Argument(..., help="要切換的 Profile 名�
 @auth_app.command("status")
 def auth_status(
     profile: str | None = typer.Option(None, "--profile", help="指定 Profile 名稱"),
-    verify: bool = typer.Option(False, "--verify", help="輸入密碼解密並連線驗證 Session 是否有效"),
+    verify: bool = typer.Option(False, "--verify", help="連線驗證 Session 是否有效"),
     json_output: bool = typer.Option(False, "--json", help="輸出 JSON 格式"),
 ) -> None:
     """查看目前 Profile 狀態（加 --verify 可驗證遠端登入是否仍有效）。"""
@@ -160,11 +203,11 @@ def auth_status(
             "profile": name,
             "base_url": cfg.base_url,
             "default_project": cfg.default_project,
+            "credential_storage": cfg.credential_storage,
             "has_credentials": has_credentials(name),
         }
         if verify:
-            passphrase = prompt_passphrase(f"請輸入 Profile [{name}] 的憑證密碼: ")
-            cookies = load_cookies(name, passphrase)
+            cookies = _load_profile_cookies(name, cfg)
             with OpenProjectWikiClient(cfg.base_url, cookies) as client:
                 result["user"] = client.check_auth()
         if json_output:
@@ -173,7 +216,10 @@ def auth_status(
         console.print(f"Profile: [bold]{name}[/bold]")
         console.print(f"Base URL: {cfg.base_url}")
         console.print(f"預設專案: {cfg.default_project or '-'}")
-        console.print(f"憑證檔案: {'存在（已加密）' if result['has_credentials'] else '不存在'}")
+        storage_label = "系統鑰匙圈" if cfg.credential_storage == STORAGE_KEYRING else "互動式密碼"
+        console.print(
+            f"憑證檔案: {'存在（已加密，' + storage_label + '）' if result['has_credentials'] else '不存在'}"
+        )
         if "user" in result:
             u = result["user"]
             console.print(f"[green]遠端驗證有效[/green]：{u.get('name')} ({u.get('login')})")

@@ -5,9 +5,9 @@
 - **表單動態適配**：不同 OpenProject 版本的 Wiki 表單欄位名稱可能差異（例如 `page[title]` vs `wiki_page[title]`）。新增、編輯、重新命名與移動頁面時，一律透過 `parser.extract_form()` 先 GET 表單頁面並動態解析欄位，不要寫死表單 payload。
 
 ## 安全邊界（不可違反）
-- 憑證加密存放於 `~/.config/op-wiki/credentials/<profile>.enc`（AES-256-GCM + PBKDF2-SHA256）。
-- `crypto.prompt_passphrase()` 強制檢查 `sys.stdin.isatty()`。**維持此互動式 TTY 限制**：不加入環境變數、命令列旗標或非 TTY 管線讀取密碼的途徑；不要嘗試讀取或解密 `~/.config/op-wiki/credentials/`。
-- 不需解密即可執行的指令：`auth list`、`auth status`（不加 `--verify`）、`--help`。需要遠端請求的指令由人類在互動終端執行。
+- 憑證加密存放於 `~/.config/op-wiki/credentials/<profile>.enc`（AES-256-GCM + PBKDF2-SHA256）。預設將隨機加密金鑰交由作業系統鑰匙圈（OS Keyring）管理，使用者與 Agent 皆可直接透過 `op-wiki` CLI 讀寫 Wiki。
+- 禁止將憑證、Session Cookie 或金鑰印出至終端/日誌或提交至版本庫。
+- 若使用 `--passphrase` 模式，`crypto.prompt_passphrase()` 仍強制檢查 `sys.stdin.isatty()`，不加入環境變數、命令列旗標或非 TTY 管線讀取密碼的途徑。
 
 ## 模組索引
 - `src/op_wiki/crypto.py`：AES-GCM 加解密與 TTY 密碼輸入驗證。

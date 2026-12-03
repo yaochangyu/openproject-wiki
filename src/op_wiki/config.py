@@ -5,13 +5,20 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+import keyring
+from keyring.errors import KeyringError, PasswordDeleteError
+
 from op_wiki.crypto import decrypt_json, encrypt_json
 
 PROFILE_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
+KEYRING_SERVICE = "op-wiki"
+STORAGE_KEYRING = "keyring"
+STORAGE_PASSPHRASE = "passphrase"
 
 
 class ConfigError(Exception):
@@ -24,6 +31,7 @@ class ProfileConfig:
 
     base_url: str
     default_project: str | None = None
+    credential_storage: str = STORAGE_PASSPHRASE
 
 
 def get_config_dir() -> Path:
@@ -93,6 +101,7 @@ def upsert_profile(
     base_url: str,
     default_project: str | None = None,
     set_active: bool = True,
+    credential_storage: str | None = None,
 ) -> None:
     """Create or update profile metadata."""
     validate_profile_name(profile)
@@ -100,7 +109,14 @@ def upsert_profile(
     normalized_url = base_url.rstrip("/")
     existing = cfg["profiles"].get(profile, {})
     project = default_project if default_project is not None else existing.get("default_project")
-    cfg["profiles"][profile] = asdict(ProfileConfig(base_url=normalized_url, default_project=project))
+    storage = (
+        credential_storage
+        if credential_storage is not None
+        else existing.get("credential_storage", STORAGE_PASSPHRASE)
+    )
+    cfg["profiles"][profile] = asdict(
+        ProfileConfig(base_url=normalized_url, default_project=project, credential_storage=storage)
+    )
     if set_active or not cfg.get("active_profile"):
         cfg["active_profile"] = profile
     save_config(cfg)
@@ -154,11 +170,45 @@ def load_cookies(profile: str, passphrase: str) -> list[dict[str, Any]]:
     return cookies
 
 
+def _keyring_username(profile: str) -> str:
+    validate_profile_name(profile)
+    return f"profile:{profile}"
+
+
+def save_cookies_keyring(profile: str, cookies: list[dict[str, Any]]) -> Path:
+    """Generate a random key, store it in the OS keyring, and encrypt cookies on disk."""
+    secret = secrets.token_urlsafe(32)
+    try:
+        keyring.set_password(KEYRING_SERVICE, _keyring_username(profile), secret)
+    except KeyringError as exc:
+        raise ConfigError(
+            f"無法寫入作業系統鑰匙圈 ({exc})。若在無桌面環境使用，請改加 `--passphrase`。"
+        ) from exc
+    return save_cookies(profile, cookies, secret)
+
+
+def get_keyring_passphrase(profile: str) -> str | None:
+    """Fetch the profile encryption secret from the OS keyring, if available."""
+    try:
+        return keyring.get_password(KEYRING_SERVICE, _keyring_username(profile))
+    except KeyringError:
+        return None
+
+
+def delete_keyring_passphrase(profile: str) -> None:
+    """Remove the profile encryption secret from the OS keyring if present."""
+    try:
+        keyring.delete_password(KEYRING_SERVICE, _keyring_username(profile))
+    except (PasswordDeleteError, KeyringError):
+        pass
+
+
 def delete_profile(profile: str) -> None:
-    """Remove encrypted credentials and profile metadata."""
+    """Remove encrypted credentials, keyring secret, and profile metadata."""
     validate_profile_name(profile)
     cred_path = _credential_path(profile)
     cred_path.unlink(missing_ok=True)
+    delete_keyring_passphrase(profile)
     cfg = load_config()
     cfg["profiles"].pop(profile, None)
     if cfg.get("active_profile") == profile:

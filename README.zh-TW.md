@@ -6,7 +6,7 @@
 
 由於 OpenProject 官方 REST API v3 的 `wiki_pages` 端點目前僅為 stub（不支援完整內文寫入與管理），本工具採用：
 1. **瀏覽器登入取得 Session**：透過 Playwright 開啟真實瀏覽器視窗完成登入（支援 SSO、2FA 與一般帳密）。
-2. **加密儲存憑證**：使用 PBKDF2-SHA256（600,000 次迭代）衍生金鑰並以 AES-256-GCM 加密儲存 Cookie；解密強制要求互動式終端機（TTY）現場輸入密碼，避免非互動程式或 AI Agent 擅自讀取憑證。
+2. **加密儲存憑證（預設使用系統鑰匙圈）**：使用 PBKDF2-SHA256（600,000 次迭代）衍生金鑰並以 AES-256-GCM 加密儲存 Cookie。預設將隨機產生的金鑰交由作業系統鑰匙圈（Windows 認證管理員 / macOS Keychain / Linux Secret Service）管理，日常操作不需每次輸入密碼；若在無桌面環境使用，可在 `auth login` 加上 `--passphrase` 改為互動式密碼（強制要求 TTY）。
 3. **高效 HTTP 讀寫**：後續操作透過 `httpx` 攜帶解密後的 Cookie 與動態擷取的 CSRF Token 直接送出請求。
 
 ## 需求環境
@@ -66,7 +66,7 @@ uv tool uninstall op-wiki
 ## 快速開始
 
 ```bash
-# 1. 登入站台並設定預設專案與加密密碼
+# 1. 登入站台並設定預設專案（預設使用系統鑰匙圈；若要改用密碼請加 --passphrase）
 op-wiki auth login --url https://yao-org.openproject.com -p your-scrum-project
 
 # 2. 列出專案 Wiki 目錄樹
@@ -88,7 +88,7 @@ op-wiki update wiki -f ./wiki.md -m "更新 Sprint 規劃"
 ### 認證與多 Profile 管理（`op-wiki auth`）
 | 指令 | 說明 |
 |---|---|
-| `op-wiki auth login --url <URL> [--profile <name>] [-p <project>]` | 開啟瀏覽器登入並加密儲存憑證 |
+| `op-wiki auth login --url <URL> [--profile <name>] [-p <project>] [--passphrase]` | 開啟瀏覽器登入並加密儲存憑證（預設使用系統鑰匙圈） |
 | `op-wiki auth list [--json]` | 列出所有 Profile（不需解密憑證） |
 | `op-wiki auth use <profile>` | 切換預設啟用的 Profile |
 | `op-wiki auth status [--profile <name>] [--verify] [--json]` | 查看 Profile 狀態；加 `--verify` 會連線驗證登入是否有效 |

@@ -6,7 +6,7 @@
 
 Because OpenProject's official REST API v3 `wiki_pages` endpoint is currently a stub (without full content write or page management support), `op-wiki` uses:
 1. **Browser-based authentication**: Launches a real Chromium window via Playwright so you can complete login (supporting SSO, 2FA, and standard credentials).
-2. **Encrypted credential storage**: Session cookies are encrypted with AES-256-GCM using keys derived via PBKDF2-SHA256 (600,000 iterations). Decryption strictly requires an interactive TTY passphrase prompt, preventing non-interactive scripts or AI agents from reading credentials.
+2. **Encrypted credential storage (OS Keyring by default)**: Session cookies are encrypted with AES-256-GCM using keys derived via PBKDF2-SHA256 (600,000 iterations). By default, a random encryption key is stored in the OS Keyring (Windows Credential Manager / macOS Keychain / Linux Secret Service) so you don't need to re-enter a password on every command. Pass `--passphrase` to `auth login` if you prefer an interactive TTY passphrase instead.
 3. **Fast HTTP operations**: Subsequent commands use `httpx` with the decrypted session cookies and dynamically extracted Rails CSRF tokens.
 
 ## Requirements
@@ -64,7 +64,7 @@ To also remove local configuration and encrypted credentials, delete the config 
 ## Quick Start
 
 ```bash
-# 1. Authenticate and configure default project + encryption passphrase
+# 1. Authenticate and configure default project (stores key in OS Keyring by default; add --passphrase for manual password)
 op-wiki auth login --url https://yao-org.openproject.com -p your-scrum-project
 
 # 2. List wiki Table of Contents
@@ -86,7 +86,7 @@ op-wiki update wiki -f ./wiki.md -m "Update sprint notes"
 ### Auth & Profiles (`op-wiki auth`)
 | Command | Description |
 |---|---|
-| `op-wiki auth login --url <URL> [--profile <name>] [-p <project>]` | Log in via browser and store encrypted cookies |
+| `op-wiki auth login --url <URL> [--profile <name>] [-p <project>] [--passphrase]` | Log in via browser and store encrypted cookies (OS Keyring by default) |
 | `op-wiki auth list [--json]` | List configured profiles (no decryption required) |
 | `op-wiki auth use <profile>` | Switch the active profile |
 | `op-wiki auth status [--profile <name>] [--verify] [--json]` | Show profile metadata; add `--verify` to test remote session |
