@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import stat
 from pathlib import Path
 
@@ -39,9 +40,10 @@ def test_multi_profile_and_encrypted_cookies(tmp_path: Path, monkeypatch: pytest
     assert has_credentials("work")
     assert not has_credentials("personal")
 
-    # Verify 0600 file permissions
-    mode = stat.S_IMODE(cred_path.stat().st_mode)
-    assert mode == 0o600
+    # Verify 0600 file permissions on POSIX systems (Windows uses ACLs rather than POSIX mode bits)
+    if os.name != "nt":
+        mode = stat.S_IMODE(cred_path.stat().st_mode)
+        assert mode == 0o600
     assert load_cookies("work", "pw-123") == cookies
 
     delete_profile("work")

@@ -26,6 +26,19 @@ from op_wiki.config import (
 )
 from op_wiki.crypto import CryptoError, prompt_passphrase
 
+def _configure_stdio_utf8() -> None:
+    """Ensure UTF-8 output on Windows consoles using legacy code pages (e.g. cp950/cp1252)."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+_configure_stdio_utf8()
+
 app = typer.Typer(
     name="op-wiki",
     help="OpenProject Wiki CLI（支援加密憑證、多 Profile 與完整 Wiki 讀寫管理）",
