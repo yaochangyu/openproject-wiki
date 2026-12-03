@@ -40,6 +40,42 @@ uv tool install --editable .
 
 安裝後即可直接使用 `op-wiki`（或透過 `uv run op-wiki` 執行）。
 
+### Windows（應用程式控制原則 / `os error 4551`）
+
+若 Windows 應用程式控制原則（Application Control）阻擋 `uv` 或 `uvx` 產生的 `.exe` 執行檔（如 `op-wiki.exe`、`playwright.exe`），請**不要**直接執行 `op-wiki` 或 `uv run op-wiki`，改由 PowerShell 直接透過 `python.exe` 執行所有指令：
+
+```powershell
+# 1. 安裝 op-wiki 套件與虛擬環境
+uv tool install git+https://github.com/yaochangyu/openproject-wiki
+
+# 2. 使用該虛擬環境內的 python.exe 安裝 Playwright Chromium
+$py = Join-Path (uv tool dir) "op-wiki\Scripts\python.exe"
+& $py -m playwright install chromium
+
+# 3. 透過 python.exe 執行指令（例如 --help 或 auth login）
+& $py -c "from op_wiki.cli import app; app()" --help
+& $py -c "from op_wiki.cli import app; app()" auth login --url https://your-openproject-url
+```
+
+若使用本機開發環境，也可透過 `uv run python` 執行：
+
+```powershell
+# 於專案目錄內執行
+uv run python -c "from op_wiki.cli import app; app()" auth login --url https://your-openproject-url
+
+# 於任意目錄執行
+uv run --project path\to\openproject-wiki python -c "from op_wiki.cli import app; app()" auth login --url https://your-openproject-url
+```
+
+若希望在 PowerShell 直接輸入 `op-wiki`，請先在目前工作階段執行以下函式定義，或加入 `$PROFILE` 後執行 `. $PROFILE` 使其生效：
+
+```powershell
+function op-wiki {
+    $py = Join-Path (uv tool dir) "op-wiki\Scripts\python.exe"
+    & $py -c "from op_wiki.cli import app; app()" @args
+}
+```
+
 ## 更新與移除
 
 ### 更新
