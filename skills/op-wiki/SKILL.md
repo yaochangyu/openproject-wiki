@@ -9,14 +9,22 @@ description: 當使用者需要讀取、列出、搜尋、新增、編輯、刪�
 
 ## 1. 環境與相依檢查（必要前置閘門）
 
-開始任何操作前，先檢查使用者環境是否已安裝 `op-wiki`：
+開始任何操作前，依目前作業系統與終端環境檢查是否已安裝 `op-wiki`：
 
-```bash
-command -v op-wiki
-```
+- **Linux / macOS（bash / zsh）**：
+  ```bash
+  command -v op-wiki
+  ```
+- **Windows（PowerShell）**：
+  ```powershell
+  Get-Command op-wiki -ErrorAction SilentlyContinue
+  ```
+  （若為 `cmd.exe`，改用 `where op-wiki`）
+
+接著依檢查結果處理：
 
 - **若找到 `op-wiki`**：進入第 2 步。
-- **若找不到 `op-wiki`**：檢查環境是否安裝 `uv`（`command -v uv`）。
+- **若找不到 `op-wiki`**：依同樣方式檢查環境是否安裝 `uv`（Linux / macOS 用 `command -v uv`；Windows PowerShell 用 `Get-Command uv -ErrorAction SilentlyContinue`，`cmd.exe` 用 `where uv`）。
   - **若沒有 `uv`**：立即停止執行，向使用者說明缺少必要執行環境（`uv` 與 `op-wiki`），無法繼續。
   - **若有 `uv`**：停止執行並引導使用者先安裝 `op-wiki`：
     ```bash
