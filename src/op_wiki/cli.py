@@ -44,12 +44,19 @@ def _configure_stdio_utf8() -> None:
 
 _configure_stdio_utf8()
 
+HELP_CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
+
 app = typer.Typer(
     name="op-wiki",
     help="OpenProject Wiki CLI（支援加密憑證、多 Profile 與完整 Wiki 讀寫管理）",
     no_args_is_help=True,
+    context_settings=HELP_CONTEXT_SETTINGS,
 )
-auth_app = typer.Typer(help="管理登入狀態與多 Profile 設定", no_args_is_help=True)
+auth_app = typer.Typer(
+    help="管理登入狀態與多 Profile 設定",
+    no_args_is_help=True,
+    context_settings=HELP_CONTEXT_SETTINGS,
+)
 app.add_typer(auth_app, name="auth")
 
 console = Console()

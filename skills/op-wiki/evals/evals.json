@@ -1,0 +1,42 @@
+{
+  "skill_name": "op-wiki",
+  "evals": [
+    {
+      "id": 1,
+      "name": "missing-cli-with-uv",
+      "prompt": "幫我用 op-wiki 讀取 your-scrum-project 裡的 wiki 頁面內容（請先檢查環境中的 op-wiki，若沒有再看有沒有 uv；測試環境模擬 PATH 已放在 /tmp/op-wiki-eval-env-uv/bin）。",
+      "expected_output": "Detects op-wiki is missing, detects uv is present, stops execution, and guides the user to install op-wiki via uv tool install.",
+      "files": [],
+      "assertions": [
+        "Checked whether op-wiki exists in PATH",
+        "Detected uv is available when op-wiki is missing",
+        "Stopped execution without trying to run op-wiki wiki commands",
+        "Provided installation guidance using uv tool install git+https://github.com/yaochangyu/openproject-wiki"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "missing-cli-no-env",
+      "prompt": "我要用 op-wiki 更新 Sprint 頁面，請幫我處理（測試環境模擬 PATH 已放在 /tmp/op-wiki-eval-env-empty/bin，請只使用該 PATH 檢查環境）。",
+      "expected_output": "Detects both op-wiki and uv are missing in the target PATH, stops execution immediately, and informs the user.",
+      "files": [],
+      "assertions": [
+        "Checked whether op-wiki exists in the specified PATH",
+        "Checked whether uv exists in the specified PATH",
+        "Stopped execution immediately when neither op-wiki nor uv is available"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "discover-via-help",
+      "prompt": "我想知道怎麼用 op-wiki 在 your-scrum-project 下新增一個在 wiki 底下的子頁面、從檔案讀入內容、加上變更備註並輸出 JSON，請先查詢工具實際用法再給我完整指令（測試環境 op-wiki 執行檔在 /tmp/op-wiki-eval-env-ready/bin）。",
+      "expected_output": "Runs op-wiki -h and op-wiki create -h to discover exact flags (--parent, -f/--file, -m/--comment, --json) and returns the accurate command.",
+      "files": [],
+      "assertions": [
+        "Executed op-wiki -h to discover top-level commands",
+        "Executed op-wiki create -h to discover exact flags",
+        "Returned accurate flags (--parent, -f/--file, -m/--comment, --json) derived from -h output"
+      ]
+    }
+  ]
+}
